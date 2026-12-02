@@ -31,9 +31,17 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0  # the secret gate diffs against the base branch
       - uses: ./.github/actions/suite
         with:
           qt-pin: "true"
+      - name: Secret gate (same script as the local pre-commit hook)
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python scripts/secret_gate.py --range "origin/${BASE_REF}...HEAD"
 
   qt-latest:
     continue-on-error: true

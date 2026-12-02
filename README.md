@@ -979,7 +979,10 @@ git config core.hooksPath .githooks
 
 The hook runs `scripts/secret_gate.py` and fails closed (any error blocks the
 commit). Mark a deliberate fake in a test fixture with `secret-gate: allow` on
-that line. `python scripts/secret_gate.py --range origin/main...HEAD` scans a
+that line (only the generic rule; real vendor key shapes are always blocked).
+New or changed binaries under `tests/data/` and `user-files/` are blocked unless
+listed in `scripts/secret_gate_binaries.txt`. CI runs the same gate on every PR.
+`python scripts/secret_gate.py --range origin/main...HEAD` scans a
 branch the same way.
 
 ## Spec
