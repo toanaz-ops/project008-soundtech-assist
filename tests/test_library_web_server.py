@@ -204,6 +204,24 @@ def test_cache_expires_and_is_bounded(prj):
     assert len(auth_client._cache) <= 3
 
 
+def test_upstream_401_is_cached_briefly(prj):
+    prj.mode = "401"
+    now = [0.0]
+    auth_client = server.AuthClient("https://master.test", ttl=60, max_items=3, clock=lambda: now[0])
+    for _ in range(3):
+        with pytest.raises(server.HTTPException) as caught:
+            auth_client.permissions("junk")
+        assert caught.value.status_code == 401
+    assert len(prj.calls) == 1  # repeats hit the negative cache, not PRJ012
+    now[0] = server.NEG_CACHE_TTL + 1
+    with pytest.raises(server.HTTPException):
+        auth_client.permissions("junk")
+    assert len(prj.calls) == 2  # short TTL: a fixed/rotated token is not locked out for long
+    prj.mode = "edit"
+    now[0] += server.NEG_CACHE_TTL + 1
+    assert auth_client.permissions("junk")[server.EDIT] is True  # 401 never sticks past its TTL
+
+
 def test_retire_a_broken_entry_and_stale_revision_is_409(client, store):
     (store.root / "entries" / "hand-made.yaml").write_text(
         "id: hand-made\nrevision: 1\ntitle: x\n", encoding="utf-8")

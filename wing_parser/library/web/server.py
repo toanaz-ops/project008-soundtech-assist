@@ -46,6 +46,7 @@ AUTH_BASE_DEFAULT = "https://master.azsoundtech.com"
 VIEW, EDIT = "knowledge_library.view", "knowledge_library.edit"
 CACHE_TTL = 60.0
 CACHE_MAX = 256
+NEG_CACHE_TTL = 10.0  # a 401 is remembered briefly so junk tokens cannot fan out to PRJ012
 STATIC_FILES = {"app.js": "text/javascript", "app.css": "text/css"}
 FONT_FILES = {  # self-hosted Saira Condensed (SIL OFL), the head-font fallback for devices without Bahnschrift / DIN Condensed
     f"saira-condensed-{w}-{s}.woff2" for w in (600, 700) for s in ("latin", "latin-ext", "vietnamese")}
@@ -99,14 +100,24 @@ class AuthClient:
         with self._lock:
             hit = self._cache.get(key)
             if hit and hit[0] > now:
+                if isinstance(hit[1], HTTPException):
+                    raise HTTPException(hit[1].status_code, hit[1].detail)
                 return hit[1]
-        value = fetch()
+        ttl = self.ttl
+        try:
+            value = fetch()
+        except HTTPException as exc:
+            if exc.status_code != 401:
+                raise
+            value, ttl = exc, min(self.ttl, NEG_CACHE_TTL)
         with self._lock:
-            self._cache[key] = (now + self.ttl, value)
+            self._cache[key] = (now + ttl, value)
             for stale in [k for k, (until, _) in self._cache.items() if until <= now]:
                 del self._cache[stale]
             while len(self._cache) > self.max_items:
                 del self._cache[next(iter(self._cache))]
+        if isinstance(value, HTTPException):
+            raise HTTPException(value.status_code, value.detail)
         return value
 
     def _get(self, path: str, token: str):
