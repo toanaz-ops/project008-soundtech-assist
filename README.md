@@ -977,6 +977,12 @@ file under `tests/data/` or `user-files/`. Enable it once per clone or worktree:
 git config core.hooksPath .githooks
 ```
 
+Check first whether the clone already has a pre-commit hook (`.git/hooks/pre-commit`).
+`core.hooksPath` replaces the whole hooks directory, so setting it would switch
+that existing hook off. In that case leave `core.hooksPath` unset and add
+`python scripts/secret_gate.py || exit $?` to the existing hook instead. Either
+way the same gate runs in CI on every PR.
+
 The hook runs `scripts/secret_gate.py` and fails closed (any error blocks the
 commit). Mark a deliberate fake in a test fixture with `secret-gate: allow` on
 that line (only the generic rule; real vendor key shapes are always blocked).
