@@ -200,5 +200,5 @@ def test_bad_arguments_exit_2_not_cached_fallback(repo, args):
 
 
 def test_jwt_shape_still_blocked(repo):
-    stage(repo, "a.txt", "x = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmYWtlLXVzZXIifQ.c2lnbmF0dXJlLWZha2U\n")
+    stage(repo, "a.txt", "x = eyJhbGciOiJIUzI1NiJ9" + ".eyJzdWIiOiJmYWtlLXVzZXIifQ" + ".c2lnbmF0dXJlLWZha2U\n")
     assert blocked(repo)[0]
