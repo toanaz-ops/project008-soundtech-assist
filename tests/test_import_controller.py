@@ -5,22 +5,22 @@ from pathlib import Path
 from wing_parser.showcontext.ingest.sheet import RawRow
 from wing_parser.ui import import_controller as ic
 
-BIDV = Path("tests/data/BIDV TPHCM - KỊCH BẢN SK YEP 2025..xlsx")
+SHEET_B = Path("tests/data/synthetic-rundown-b.xlsx")
 
 # Pinned identically in tests/test_g2b_acceptance.py (criterion 1): the
-# proposal the checker accepts clean against the real BIDV sheet.
-_BIDV_COLUMNS = {"id": "A", "time": "B", "title": "E"}
-_BIDV_HEADERS = {"performers": "Thực hiện"}
+# proposal the checker accepts clean against the synthetic B sheet.
+_SHEET_B_COLUMNS = {"id": "A", "time": "B", "title": "E"}
+_SHEET_B_HEADERS = {"performers": "Thực hiện"}
 
 
 def test_proposal_none_when_kill_switch_on(monkeypatch):
     monkeypatch.setenv("WING_DISABLE_LLM", "1")
-    assert ic.proposal_for(BIDV, None) is None
+    assert ic.proposal_for(SHEET_B, None) is None
 
 
-def test_read_with_resolves_the_real_bidv_sheet():
+def test_read_with_resolves_the_real_sheet_b_sheet():
     read, resolved = ic.read_with(
-        BIDV, "KB 8.1", 5, _BIDV_COLUMNS, _BIDV_HEADERS,
+        SHEET_B, "KB 8.1", 5, _SHEET_B_COLUMNS, _SHEET_B_HEADERS,
     )
     assert resolved.fields["title"] == "E"
     assert resolved.fields["performers"]
@@ -30,7 +30,7 @@ def test_read_with_resolves_the_real_bidv_sheet():
 def test_unresolved_terms_parse_from_comments(monkeypatch):
     monkeypatch.setenv("WING_DISABLE_LLM", "1")
     read, resolved = ic.read_with(
-        BIDV, "KB 8.1", 5, _BIDV_COLUMNS, _BIDV_HEADERS,
+        SHEET_B, "KB 8.1", 5, _SHEET_B_COLUMNS, _SHEET_B_HEADERS,
     )
     result = ic.build_result(read, resolved)
     terms = ic.unresolved(result)
@@ -39,10 +39,10 @@ def test_unresolved_terms_parse_from_comments(monkeypatch):
 
 def test_preview_text_is_a_render_under_the_workbook_stem():
     read, resolved = ic.read_with(
-        BIDV, "KB 8.1", 5, _BIDV_COLUMNS, _BIDV_HEADERS,
+        SHEET_B, "KB 8.1", 5, _SHEET_B_COLUMNS, _SHEET_B_HEADERS,
     )
     result = ic.build_result(read, resolved)
-    text = ic.preview_text(BIDV, result)
+    text = ic.preview_text(SHEET_B, result)
     assert isinstance(text, str)
     assert "segments:" in text
 
@@ -70,6 +70,6 @@ def test_build_result_reads_the_vocabulary_from_the_given_directory(tmp_path):
 
     vocab_module.Vocabulary.load(tmp_path).put_term(
         "ca trống", kinds=("speech.mc",), match="exact")
-    read, resolved = ic.read_with(BIDV, "KB 8.1", 5, _BIDV_COLUMNS, _BIDV_HEADERS)
+    read, resolved = ic.read_with(SHEET_B, "KB 8.1", 5, _SHEET_B_COLUMNS, _SHEET_B_HEADERS)
     result = ic.build_result(read, resolved, tmp_path)
     assert "ca trống" not in ic.unresolved(result)

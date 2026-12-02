@@ -20,7 +20,7 @@ from wing_parser.ui.scene_step import SceneStep
 from wing_parser.ui.session import Session
 from wing_parser.ui.theme import tokens
 
-BIDV = "tests/data/BIDV TPHCM - KỊCH BẢN SK YEP 2025..xlsx"
+SHEET_B = "tests/data/synthetic-rundown-b.xlsx"
 
 
 def _result(kinds):
@@ -319,7 +319,7 @@ def test_continue_puts_the_scene_marker_in_both_preview_and_the_saved_file(
     """Continue must thread scene= into finish_scene's ic.preview_text
     render; Save (I2) then writes exactly that rendered text, with no
     ic.preview_text call of its own. Seeds a synthetic result instead of
-    relying on the BIDV workbook happening to match the fixture scene's
+    relying on the SHEET_B workbook happening to match the fixture scene's
     classified kinds."""
     scene = WingScene.load(vu_path)
     kind = _confident_kind(scene)
@@ -415,7 +415,7 @@ def test_the_full_wizard_reaches_save_through_the_scene_step_with_a_real_scene(
     window = MainWindow(Session.open(vu_path))
     window._refresh()   # fans window.session out to every page's set_session
     page = window.pages["import_"]
-    page.pick_file(BIDV)
+    page.pick_file(SHEET_B)
     assert settle(lambda: page.step_area.currentIndex() == 1)
     for field, letter in (("id", "A"), ("time", "B"), ("title", "E")):
         page.letter_edit(field).setText(letter)

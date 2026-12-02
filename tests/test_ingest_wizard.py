@@ -6,11 +6,11 @@ from wing_parser.cli.__main__ import main
 from wing_parser.showcontext.ingest.wizard import run_wizard
 
 DATA = Path(__file__).resolve().parent / "data"
-VIVO = str(DATA / "05102022_vivo_ Event Rundown.xlsx")
-MAP_NAME = "05102022_vivo_ Event Rundown.map.yaml"
+SHEET_A = str(DATA / "synthetic-rundown-a.xlsx")
+MAP_NAME = "synthetic-rundown-a.map.yaml"
 
 
-class VivoProvider:
+class SheetAProvider:
     """The proposal Task 9's suite already proved clean end-to-end."""
 
     def complete_json(self, system, user, schema):
@@ -54,11 +54,11 @@ def _fake_provider(monkeypatch, provider):
 
 
 def test_all_enter_accepts_proposal_and_imports(tmp_path, capsys, monkeypatch):
-    _fake_provider(monkeypatch, VivoProvider())
+    _fake_provider(monkeypatch, SheetAProvider())
     monkeypatch.chdir(tmp_path)
-    out = tmp_path / "vivo.yaml"
+    out = tmp_path / "sheet A.yaml"
     code = run_wizard(
-        VIVO,
+        SHEET_A,
         input_fn=lambda *a, **k: "",
         print_fn=lambda *a, **k: None,
         output=str(out),
@@ -83,7 +83,7 @@ def test_all_enter_accepts_proposal_and_imports(tmp_path, capsys, monkeypatch):
 def test_a_missing_workbook_is_one_error_line_not_a_traceback(
     tmp_path, capsys, monkeypatch
 ):
-    _fake_provider(monkeypatch, VivoProvider())
+    _fake_provider(monkeypatch, SheetAProvider())
     monkeypatch.chdir(tmp_path)
     missing = str(tmp_path / "nope.xlsx")
     asked = []
@@ -108,7 +108,7 @@ def test_a_corrupt_workbook_degrades_to_the_manual_fallback_line(
 ):
     """An existing but non-xlsx file dies inside sampling, before the
     provider is ever called -- still one line, never a traceback."""
-    _fake_provider(monkeypatch, VivoProvider())
+    _fake_provider(monkeypatch, SheetAProvider())
     monkeypatch.chdir(tmp_path)
     fake = tmp_path / "broken.xlsx"
     fake.write_text("this is not a real spreadsheet\n", encoding="utf-8")
@@ -134,11 +134,11 @@ def test_a_corrupt_workbook_degrades_to_the_manual_fallback_line(
 
 
 def test_one_shot_writes_only_the_map(tmp_path, capsys, monkeypatch):
-    _fake_provider(monkeypatch, VivoProvider())
+    _fake_provider(monkeypatch, SheetAProvider())
     monkeypatch.chdir(tmp_path)
-    out = tmp_path / "vivo.yaml"
+    out = tmp_path / "sheet A.yaml"
     code = run_wizard(
-        VIVO,
+        SHEET_A,
         input_fn=lambda *a, **k: "",
         print_fn=lambda *a, **k: print(*a),
         output=str(out),
@@ -158,11 +158,11 @@ def test_closed_input_is_one_line_and_a_clean_nonzero_exit(tmp_path, capsys, mon
     """An exhausted stdin (Ctrl+Z on Windows) must not traceback through
     _ask -- the module promises never a traceback. An empty iterator is
     the scripted shape of that: every question hits a dead input_fn."""
-    _fake_provider(monkeypatch, VivoProvider())
+    _fake_provider(monkeypatch, SheetAProvider())
     monkeypatch.chdir(tmp_path)
     answers = iter([])
     code = run_wizard(
-        VIVO,
+        SHEET_A,
         input_fn=lambda *a, **k: next(answers),
         print_fn=lambda *a, **k: print(*a),
         output=str(tmp_path / "out.yaml"),
@@ -183,7 +183,7 @@ def test_kill_switch_skips_the_mapping_proposal(tmp_path, capsys, monkeypatch):
     questions with no defaults.
 
     Only the mapping-proposal gate is checked here: with the wave-4
-    shipped cuesheet defaults (Task 2), every VIVO performer fragment now
+    shipped cuesheet defaults (Task 2), every SHEET_A performer fragment now
     resolves (measured in tests/test_g2b_acceptance.py -- 9 fragments, 9
     resolved, 0 left unread), so this sheet no longer reaches the
     term-guess gate at all. That second gated call site is proven
@@ -202,9 +202,9 @@ def test_kill_switch_skips_the_mapping_proposal(tmp_path, capsys, monkeypatch):
     answers = iter([
         "Rundown", "4", "B", "C", "F", "On stage", "CHUẨN BỊ", "", "", "",
     ])
-    out = tmp_path / "vivo.yaml"
+    out = tmp_path / "sheet A.yaml"
     code = run_wizard(
-        VIVO,
+        SHEET_A,
         input_fn=lambda *a, **k: next(answers),
         print_fn=lambda *a, **k: print(*a),
         output=str(out),
@@ -307,7 +307,7 @@ def test_an_unverified_proposal_is_marked_before_its_defaults_are_used(
         seen.append(text)
 
     code = run_wizard(
-        VIVO,
+        SHEET_A,
         input_fn=lambda prompt: (seen.append(prompt), "")[1],
         print_fn=note,
         output=str(tmp_path / "out.yaml"),
@@ -339,9 +339,9 @@ def test_provider_failure_prints_one_line_and_walks_manual_questions(
         "CHUẨN BỊ",      # note
         "", "", "", "",  # sound, lighting, led left unmapped
     ])
-    out = tmp_path / "vivo.yaml"
+    out = tmp_path / "sheet A.yaml"
     code = run_wizard(
-        VIVO,
+        SHEET_A,
         input_fn=lambda *a, **k: next(answers),
         print_fn=lambda *a, **k: print(*a),
         output=str(out),
@@ -405,7 +405,7 @@ def test_vocabulary_problems_are_printed_as_warnings(tmp_path, monkeypatch):
     `commands.py`'s `showcontext import` does (cli/commands.py:313), but
     never surfaced `vocabulary.problems` -- a hand-edit mistake (an
     unknown kind here) was silently dropped with no diagnostic at all."""
-    _fake_provider(monkeypatch, VivoProvider())
+    _fake_provider(monkeypatch, SheetAProvider())
     monkeypatch.chdir(tmp_path)
     knowledge = tmp_path / "knowledge"
     knowledge.mkdir()
@@ -417,10 +417,10 @@ def test_vocabulary_problems_are_printed_as_warnings(tmp_path, monkeypatch):
     )
     messages = []
     code = run_wizard(
-        VIVO,
+        SHEET_A,
         input_fn=lambda *a, **k: "",
         print_fn=messages.append,
-        output=str(tmp_path / "vivo.yaml"),
+        output=str(tmp_path / "sheet A.yaml"),
         force=False,
         scene=None,
         one_shot=False,
@@ -445,9 +445,9 @@ def test_cli_one_shot_flag_reaches_the_wizard(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(
         "wing_parser.showcontext.ingest.wizard.run_wizard", fake_wizard
     )
-    code = main(["showcontext", "import", VIVO, "--one-shot"])
+    code = main(["showcontext", "import", SHEET_A, "--one-shot"])
     assert code == 0
-    assert seen["xlsx"] == VIVO
+    assert seen["xlsx"] == SHEET_A
     assert seen["one_shot"] is True
 
 
@@ -455,7 +455,7 @@ def test_map_with_one_shot_is_refused(tmp_path, capsys):
     mapping = tmp_path / "map.yaml"
     mapping.write_text("header_row: 1\ncolumns:\n  title: A\n", encoding="utf-8")
     code = main([
-        "showcontext", "import", VIVO,
+        "showcontext", "import", SHEET_A,
         "--map", str(mapping), "--one-shot",
     ])
     assert code == 2
@@ -466,19 +466,19 @@ def test_map_with_one_shot_is_refused(tmp_path, capsys):
 
 def test_no_assist_without_a_mapping_is_refused(tmp_path, capsys, monkeypatch):
     monkeypatch.delenv("WING_PROVIDER_CONFIG", raising=False)
-    code = main(["showcontext", "import", VIVO, "--no-assist"])
+    code = main(["showcontext", "import", SHEET_A, "--no-assist"])
     assert code != 0
     assert "--no-assist" in capsys.readouterr().err
 
 
 def test_wizard_refuses_to_overwrite_output_without_force(tmp_path, monkeypatch):
-    _fake_provider(monkeypatch, VivoProvider())
+    _fake_provider(monkeypatch, SheetAProvider())
     monkeypatch.chdir(tmp_path)
-    out = tmp_path / "vivo.yaml"
+    out = tmp_path / "sheet A.yaml"
     out.write_text("keep me\n", encoding="utf-8")
     asked = []
     code = run_wizard(
-        VIVO,
+        SHEET_A,
         input_fn=lambda prompt: (asked.append(prompt), "")[1],
         print_fn=lambda *a, **k: None,
         output=str(out),
@@ -539,13 +539,13 @@ def test_the_wizard_reads_the_key_settings_saved_in_the_knowledge_dir(
         SAVED_BY_SETTINGS, encoding="utf-8"
     )
     _no_key_environment(monkeypatch, tmp_path)
-    built = _recording_factory(monkeypatch, VivoProvider())
+    built = _recording_factory(monkeypatch, SheetAProvider())
 
     code = run_wizard(
-        VIVO,
+        SHEET_A,
         input_fn=lambda *a, **k: "",
         print_fn=lambda *a, **k: None,
-        output=str(tmp_path / "vivo.yaml"),
+        output=str(tmp_path / "sheet A.yaml"),
         force=False,
         scene=None,
         one_shot=True,
@@ -566,13 +566,13 @@ def test_without_a_knowledge_dir_the_wizard_still_resolves_the_old_way(
         SAVED_BY_SETTINGS, encoding="utf-8"
     )
     _no_key_environment(monkeypatch, tmp_path)
-    built = _recording_factory(monkeypatch, VivoProvider())
+    built = _recording_factory(monkeypatch, SheetAProvider())
 
     code = run_wizard(
-        VIVO,
+        SHEET_A,
         input_fn=lambda *a, **k: "",
         print_fn=lambda *a, **k: None,
-        output=str(tmp_path / "vivo.yaml"),
+        output=str(tmp_path / "sheet A.yaml"),
         force=False,
         scene=None,
         one_shot=True,
@@ -640,6 +640,6 @@ def test_cli_passes_the_knowledge_dir_to_the_wizard(tmp_path, monkeypatch):
         "wing_parser.showcontext.ingest.wizard.run_wizard", fake_wizard
     )
     monkeypatch.setenv("WING_KNOWLEDGE_DIR", str(tmp_path))
-    code = main(["showcontext", "import", VIVO, "--one-shot"])
+    code = main(["showcontext", "import", SHEET_A, "--one-shot"])
     assert code == 0
     assert seen["knowledge_dir"] == Path(tmp_path)
