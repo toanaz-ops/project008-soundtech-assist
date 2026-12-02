@@ -18,6 +18,7 @@ from pathlib import Path
 
 import yaml
 
+from wing_parser.core.atomic import atomic_write_text
 from wing_parser.library import schema
 from wing_parser.library.serialize import _normalise, _plain, dump_entry
 from wing_parser.library.validate import Issue, errors, validate
@@ -239,11 +240,7 @@ class LibraryStore:
 
     # -- writing ---------------------------------------------------------
     def _write_atomic(self, path: Path, text: str) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(path.name + ".tmp")
-        with open(tmp, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(text)
-        os.replace(tmp, path)
+        atomic_write_text(path, text, newline="\n")
 
     def _commit(self, entry: dict, *, author: str, note: str, action: str,
                 expected_revision: int | None, create: bool = False,

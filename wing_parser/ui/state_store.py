@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from wing_parser.core.atomic import atomic_write_text
 from wing_parser.ui.texts import LANGUAGES
 
 STATE_FILE = "ui-state.json"
@@ -103,32 +104,42 @@ def load(directory: Path) -> dict:
 def save(directory: Path, state: dict) -> None:
     clean = normalize(state)
     path = state_path(directory)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(clean, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
+    atomic_write_text(path, json.dumps(clean, indent=2, ensure_ascii=False))
+
+
+def _update(directory: Path, **changes) -> None:
+    """Read-modify-write one or more keys. A state file that exists but cannot
+    be read (locked) is left alone: load() would hand back defaults and the
+    write would erase recent files, consoles and settings."""
+    path = state_path(directory)
+    if path.exists():
+        try:
+            path.read_bytes()
+        except OSError:
+            return
+    save(directory, dict(load(directory), **changes))
 
 
 def save_language(directory: Path, code: str) -> None:
     """Change only the language: the Settings row writes it the moment
     it changes, without waiting for (or clobbering) a close-time save."""
-    save(directory, dict(load(directory), language=code))
+    _update(directory, language=code)
 
 
 def save_automix_mode(directory: Path, mode: str) -> None:
     """Change only the automix mode, the moment the Settings combo moves."""
-    save(directory, dict(load(directory), automix_mode=mode))
+    _update(directory, automix_mode=mode)
 
 
 def save_last_show(directory: Path, show: dict) -> None:
     """Change only the last show: the Arm dialog writes it the moment the
     operator arms, without waiting for a close-time save."""
-    save(directory, dict(load(directory), last_show=show))
+    _update(directory, last_show=show)
 
 
 def save_author(directory: Path, name: str) -> None:
     """Library page: remember who edits, written the moment a save works."""
-    save(directory, dict(load(directory), author=name))
+    _update(directory, author=name)
 
 
 def remember_recent(recents: list[str], path: str) -> list[str]:

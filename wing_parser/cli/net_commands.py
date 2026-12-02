@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from wing_parser.cli import render_net
+from wing_parser.core.atomic import atomic_write_text
 from wing_parser.core.loader import load_raw
 from wing_parser.net import address, write
 from wing_parser.net.client import OSC_PORT, WingClient
@@ -115,7 +116,7 @@ def net_snapshot(args) -> int:
         print(f"error: wing_parser.net.export is not available yet ({exc})", file=sys.stderr)
         return 1
 
-    Path(args.output).write_text(to_snap_json(result.raw), encoding="utf-8")
+    atomic_write_text(args.output, to_snap_json(result.raw))
     print(render_net.net_snapshot_saved(args.output, result))
     return 0
 

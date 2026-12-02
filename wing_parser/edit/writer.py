@@ -15,6 +15,7 @@ import copy
 import json
 from pathlib import Path
 
+from wing_parser.core.atomic import atomic_write_text
 from wing_parser.edit import pointer
 from wing_parser.edit.journal import EditJournal
 
@@ -30,4 +31,4 @@ def applied(document: dict, journal: EditJournal) -> dict:
 
 
 def write_snap(document: dict, path: str | Path) -> None:
-    Path(path).write_text(json.dumps(document), encoding="utf-8")
+    atomic_write_text(path, json.dumps(document))
