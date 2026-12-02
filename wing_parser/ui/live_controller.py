@@ -185,7 +185,7 @@ def incomplete_report(result: SnapshotResult) -> str | None:
     )
     return (
         f"incomplete read: {len(result.unresolved_nodes)} node(s) and "
-        f"{len(result.unresolved_leaves)} leaf/leaves did not answer{named}"
+        f"{len(result.unresolved_leaves)} leaf/leaves did not answer or could not be read{named}"
     )
 
 

@@ -44,6 +44,7 @@ class ChangesPanel(QWidget):
         self.log_warning_label.setWordWrap(True)
         self.log_warning_label.setVisible(False)
         self.ledger = SentLedger()
+        self.ledger.revert_error.connect(self.report_write_error)
         self.undo_button = QPushButton(text("changes.undo"))
         self.undo_button.clicked.connect(self.undo_requested.emit)
 

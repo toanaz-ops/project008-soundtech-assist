@@ -186,6 +186,7 @@ def net_push(args) -> int:
 
     try:
         if args.confirm:
+            write.encode_push_packets(leaves)  # refuse before even the WING? read
             _echo_identity_before_write(args.ip)
         result = write.push(
             args.ip, leaves,

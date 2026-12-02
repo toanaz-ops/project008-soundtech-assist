@@ -97,8 +97,13 @@ def take_snapshot(
 
     ae: dict[str, Any] = {}
     ce: dict[str, Any] = {}
+    unreadable: list[str] = []
     for address, message in batch.replies.items():
-        value, _display = leaf_value(message)
+        try:
+            value, _display = leaf_value(message)
+        except ValueError:  # not a leaf triplet: report it, keep the pull
+            unreadable.append(address)
+            continue
         _place(ae, ce, address, value)
 
     raw = RawScene(
@@ -117,7 +122,7 @@ def take_snapshot(
     return SnapshotResult(
         raw=raw,
         unresolved_nodes=schema.unresolved_nodes,
-        unresolved_leaves=batch.unresolved,
+        unresolved_leaves=tuple(batch.unresolved) + tuple(unreadable),
     )
 
 

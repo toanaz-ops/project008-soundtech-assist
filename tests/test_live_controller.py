@@ -371,7 +371,7 @@ def test_incomplete_report_names_the_counts_and_the_node_names():
         unresolved_leaves=("/ch/7/$fdr", "/ch/8/$fdr", "/ch/9/$fdr"),
     )
     assert incomplete_report(both) == (
-        "incomplete read: 2 node(s) and 3 leaf/leaves did not answer; "
+        "incomplete read: 2 node(s) and 3 leaf/leaves did not answer or could not be read; "
         "nodes: /mtx, /dca"
     )
 
@@ -382,7 +382,7 @@ def test_incomplete_report_names_the_counts_and_the_node_names():
         clean, unresolved_leaves=("/ch/7/$fdr", "/ch/8/$fdr", "/ch/9/$fdr")
     )
     assert incomplete_report(leaves_only) == (
-        "incomplete read: 0 node(s) and 3 leaf/leaves did not answer"
+        "incomplete read: 0 node(s) and 3 leaf/leaves did not answer or could not be read"
     )
 
 
