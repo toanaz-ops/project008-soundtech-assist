@@ -222,6 +222,23 @@ def test_upstream_401_is_cached_briefly(prj):
     assert auth_client.permissions("junk")[server.EDIT] is True  # 401 never sticks past its TTL
 
 
+def test_junk_401_spray_does_not_evict_valid_cache(prj):
+    auth_client = server.AuthClient("https://master.test", ttl=60, max_items=3)
+    for n in range(3):
+        auth_client.permissions(f"valid{n}")
+    assert len(prj.calls) == 3
+    prj.mode = "401"
+    for n in range(300):
+        with pytest.raises(server.HTTPException):
+            auth_client.permissions(f"junk{n}")
+    assert len(auth_client._neg) <= server.NEG_CACHE_MAX
+    prj.mode = "edit"
+    before = len(prj.calls)
+    for n in range(3):
+        auth_client.permissions(f"valid{n}")
+    assert len(prj.calls) == before  # zero extra upstream calls for the valid tokens
+
+
 def test_retire_a_broken_entry_and_stale_revision_is_409(client, store):
     (store.root / "entries" / "hand-made.yaml").write_text(
         "id: hand-made\nrevision: 1\ntitle: x\n", encoding="utf-8")
