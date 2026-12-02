@@ -336,3 +336,19 @@ def test_entries_loads_taxonomy_once_per_listing(tmp_path, monkeypatch):
     monkeypatch.setattr(schema, "load_topics", lambda root: calls.append(root) or real(root))
     assert len(store.entries()) == 3
     assert len(calls) <= 1
+
+
+def test_non_string_topic_is_an_issue_not_a_crash(store, root):
+    issues = validate(entry(topic=["x"]), topics=load_topics(root), publishers=load_publishers(root))
+    assert any(i.code == "bad-field" and i.field == "topic" for i in issues)
+    issues = validate(entry(topic=[]), topics=load_topics(root), publishers=load_publishers(root))
+    assert any(i.code == "bad-field" and i.field == "topic" for i in issues)
+
+
+def test_retiring_a_broken_yaml_keeps_a_backup(store, root):
+    path = store._entry_path("hpf-basics")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    original = "id: hpf-basics\ntitle: [unclosed\n"
+    path.write_text(original, encoding="utf-8")
+    store.retire("hpf-basics", author="a", note="broken")
+    assert path.with_name(path.name + ".bak").read_text(encoding="utf-8") == original

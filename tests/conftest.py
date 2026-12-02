@@ -1,5 +1,6 @@
 import json
 import os
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,43 @@ from wing_parser import WingScene, config
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 USER_FILES = REPO_ROOT / "user-files"
+
+
+_HOME_VARS = ("USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA")
+_GUARDED = _HOME_VARS + ("GIT_DIR", "GIT_WORK_TREE", config.LIBRARY_ENV_VAR)
+_SAVED_ENV: dict = {}
+_HOME_TMP: dict = {}
+
+
+def pytest_sessionstart(session):
+    """Tests never touch the real home, the in-repo library or an inherited git dir.
+
+    Windows Path.home() reads USERPROFILE, so all four home variables are
+    redirected before collection, and the library store defaults to a
+    throwaway folder instead of the tracked `knowledge/library`.
+    """
+    _SAVED_ENV.update({k: os.environ.get(k) for k in _GUARDED})
+    tmp = tempfile.TemporaryDirectory(prefix="pytest_home_")
+    _HOME_TMP["dir"] = tmp
+    for key in _HOME_VARS:
+        os.environ[key] = tmp.name
+    os.environ[config.LIBRARY_ENV_VAR] = str(Path(tmp.name) / "library")
+    for key in ("GIT_DIR", "GIT_WORK_TREE"):
+        os.environ.pop(key, None)
+
+
+def pytest_sessionfinish(session, exitstatus):
+    for key, value in _SAVED_ENV.items():
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
+    tmp = _HOME_TMP.pop("dir", None)
+    if tmp is not None:
+        try:
+            tmp.cleanup()
+        except OSError:
+            pass
 
 
 def _mutated_scene(vu_path, tmp_path, mutate, name="mutated.snap"):

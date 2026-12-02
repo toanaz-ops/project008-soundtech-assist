@@ -173,7 +173,7 @@ def export_web(args) -> int:
     try:
         artifact = bool(getattr(args, "artifact", False))
         result = run_export(_store(), Path(args.out_dir), artifact=artifact)
-    except render.MissingDependency as exc:
+    except (render.MissingDependency, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     for item in result["missing_media"]:

@@ -1,6 +1,6 @@
 # wing-parser — roadmap
 
-**Last updated:** 2026-11-09. **The 2026-10-22 pause is lifted** (owner, 09/11:
+**Last updated:** 2026-12-02. **The 2026-10-22 pause is lifted** (owner, 09/11:
 "Kích hoạt lại, bỏ lệnh tạm dừng các dự án"); waves 6–11 merged —
 see the GUI 6–11 rows in §3 and `docs/proposals/2026-11-09-wave6-decisions.md`. Mix-taste
 cards HW-191.Q1–Q6 were answered 2026-11-11 (§5 item 13); the numbers themselves now wait on
@@ -51,7 +51,7 @@ decided and why.
 live console ┘        (showcontext/ attaches a cue sheet alongside)
    net/                (net/watch/ polls a live desk for changes)
                        (showcontext/ingest/ builds a cue sheet from a spreadsheet)
-   edit/ + ui/         (desktop app: seven-page wing-ui over doctor/analyze/
+   edit/ + ui/         (desktop app: nine-page wing-ui over doctor/analyze/
                         channels/routing/diff/import/console (live desk:
                         read, plus a one-parameter-at-a-time write from a
                         Doctor repair); packaging/wing-ui builds a

@@ -1,6 +1,6 @@
 # PROJECT008-SOUNDTECH-ASSIST — wing-parser: parse & analyse Behringer WING scenes
 
-Memory index: `memory/MEMORY.md` (367 lines) — grep it / read the relevant entry on demand; not auto-loaded.
+Memory index: `memory/MEMORY.md` (about 400 lines) — grep it / read the relevant entry on demand; not auto-loaded.
 
 Global rules load automatically from
 `~/.claude/CLAUDE.md`. Tier 1 — short on purpose.

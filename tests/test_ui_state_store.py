@@ -318,3 +318,15 @@ def test_the_persisted_file_is_json_under_the_knowledge_dir(isolated_state):
     assert raw["recent"] == ["x.snap"]
     assert raw["page"] == "doctor"
     assert isinstance(raw["geometry"], str)
+
+
+def test_save_is_atomic_and_leaves_no_temp_file(tmp_path):
+    state_store.save(tmp_path, {"language": "vi"})
+    assert state_store.load(tmp_path)["language"] == "vi"
+    assert [p.name for p in tmp_path.iterdir()] == [state_store.STATE_FILE]
+
+
+def test_partial_save_skips_when_existing_state_is_unreadable(tmp_path):
+    (tmp_path / state_store.STATE_FILE).mkdir()  # exists but read raises OSError
+    state_store.save_language(tmp_path, "vi")  # must not raise or replace it
+    assert (tmp_path / state_store.STATE_FILE).is_dir()

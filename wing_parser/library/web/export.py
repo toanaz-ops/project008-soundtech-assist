@@ -101,6 +101,10 @@ def export_web(store: LibraryStore, out_dir: Path, *, artifact: bool = False) ->
     views, media_count, missing = [], 0, []
     media_out = out / "media"
     if not artifact and media_out.exists():
+        source_media = [(root / "media").resolve() for _, root in store._layers()]
+        if media_out.resolve() in source_media:
+            raise ValueError(f"refusing to export over the library's own media folder: {media_out}")
+    if not artifact and media_out.exists():
         shutil.rmtree(media_out)  # the export owns this folder; avoids stale diagrams
     for loaded in store.entries(include_retired=True):
         view = render.detail(loaded, media_prefix="media/", raw=False)

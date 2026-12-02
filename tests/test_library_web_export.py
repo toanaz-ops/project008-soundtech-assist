@@ -199,3 +199,10 @@ def test_vietnamese_fields_reach_the_export_and_artifact(store, tmp_path):
     assert "noi dung dam" in render._search_text(loaded.entry)
     page = (tmp_path / "e" / "index.html").read_text(encoding="utf-8")
     assert "summary_vi" in page and "caption_vi" in page and "noVi" in page
+
+
+def test_export_refuses_to_wipe_the_library_media_folder(store):
+    media = store.root / "media"
+    with pytest.raises(ValueError):
+        export_web(store, store.root)
+    assert (media / "with-diagram" / "curve.png").read_bytes() == PNG

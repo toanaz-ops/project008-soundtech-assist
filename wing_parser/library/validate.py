@@ -150,7 +150,9 @@ def validate(entry: dict, *, topics: dict, publishers: list[dict],
     if not _blank(entry_id) and not schema.ID_RE.match(str(entry_id)):
         issues.append(_err("bad-id", "id", f"{entry_id!r} is not kebab-case"))
     topic = entry.get("topic")
-    if not _blank(topic) and topic not in topics:
+    if not _blank(topic) and not isinstance(topic, str):
+        issues.append(_err("bad-field", "topic", "topic must be a string"))
+    elif not _blank(topic) and topic not in topics:
         issues.append(_err("bad-topic", "topic", f"unknown topic {topic!r}"))
     for key, allowed in (("confidence", schema.CONFIDENCE), ("status", schema.STATUS)):
         value = entry.get(key)

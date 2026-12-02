@@ -12,11 +12,13 @@ import difflib
 import getpass
 import json
 import os
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
 
+from wing_parser.core.atomic import atomic_write_text
 from wing_parser.library import schema
 from wing_parser.library.serialize import _normalise, _plain, dump_entry
 from wing_parser.library.validate import Issue, errors, validate
@@ -238,11 +240,7 @@ class LibraryStore:
 
     # -- writing ---------------------------------------------------------
     def _write_atomic(self, path: Path, text: str) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(path.name + ".tmp")
-        with open(tmp, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(text)
-        os.replace(tmp, path)
+        atomic_write_text(path, text, newline="\n")
 
     def _commit(self, entry: dict, *, author: str, note: str, action: str,
                 expected_revision: int | None, create: bool = False,
@@ -260,6 +258,10 @@ class LibraryStore:
         current_rev = int(current.entry.get("revision", 0) or 0) if current else 0
         if expected_revision is not None and current_rev != expected_revision:
             raise RevisionConflict(entry_id, expected_revision, current_rev)
+
+        if current is not None and current.has_errors and path is not None                 and current.path == path and path.is_file():
+            # Retiring a broken file replaces it with a stub; keep the original text.
+            shutil.copyfile(path, path.with_name(path.name + ".bak"))
 
         data = _plain(dict(entry))
         data["revision"] = current_rev + 1
