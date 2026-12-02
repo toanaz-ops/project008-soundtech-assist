@@ -201,3 +201,18 @@ def test_take_snapshot_without_a_schema_still_walks_exactly_once(monkeypatch):
 
     assert len(calls) == 1
     assert result.raw.ae["ch"]["1"]["fdr"] == pytest.approx(-6.0)
+
+
+def test_a_non_triplet_reply_goes_to_unresolved_leaves_not_an_exception():
+    """fable-review D5: one odd reply must not abort the whole Pull."""
+    supplied = SchemaResult(
+        leaves={"/ch/1/fdr": "fader", "/ch/2/fdr": "fader"}, unresolved_nodes=())
+    with FakeWing() as fake:
+        fake.register(encode("/ch/1/fdr"), _value_rx("/ch/1/fdr", "sff", ("-6.0", 0.5, -6.0)))
+        fake.register(encode("/ch/2/fdr"), _value_rx("/ch/2/fdr", "i", (3,)))
+        host, port = fake.osc_address
+        result = take_snapshot(host, port, schema=supplied, **FAST)
+
+    assert "/ch/2/fdr" in result.unresolved_leaves
+    assert result.raw.ae["ch"]["1"]["fdr"] == pytest.approx(-6.0)
+    assert "2" not in result.raw.ae["ch"]

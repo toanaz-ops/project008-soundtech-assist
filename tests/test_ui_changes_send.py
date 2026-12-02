@@ -638,3 +638,29 @@ def test_a_gate_that_closes_mid_run_stops_it_instead_of_advancing(
     assert ledger._queue is None
     assert text("console.write.revert_failed").split("{")[0] in (
         ledger.progress_label.text())
+
+
+# -- fable-review D4: a refused single-row Revert is shown, not swallowed ---
+
+
+def test_a_refused_single_revert_is_reported_on_the_panel(qt_app, settle, vu_path):
+    """Immediate level, pre-flight read unanswered (the desk has no such
+    leaf): the row's Revert used to drop the error on the floor."""
+    from wing_parser.ui.apply_level import ApplyLevel
+    from wing_parser.ui.changes_panel import ChangesPanel
+    from wing_parser.ui.texts import text
+
+    desk = FakeDesk(identity=_identity())          # no leaves: read -> None
+    window = _window(qt_app, vu_path)
+    panel = ChangesPanel()
+    gate = _gate(qt_app, desk)
+    panel.attach_gate(gate)
+    panel.attach_window(window)
+    panel.ledger.add(_sent(OSC, PATH, "POST", "PRE"))
+    gate.arm.arm(_identity())
+    gate.arm.level = ApplyLevel.IMMEDIATE
+
+    panel.ledger.row_widget(0).revert_button.click()
+    refusal = text("console.write.preflight_failed")
+    assert settle(lambda: refusal in panel.status_label.text())
+    assert not desk.sets, "a refused revert must put nothing on the wire"

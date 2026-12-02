@@ -375,3 +375,65 @@ def test_serial_pin_is_off_by_default(monkeypatch):
                             identity_port=identity_port, confirm=True, **_FAST)
 
     assert result.matched is True
+
+
+# -- fable-review D3 / D5: no partial pushes, unreadable replies survive ----
+
+
+def test_push_with_a_non_ascii_leaf_refuses_before_sending_anything(monkeypatch):
+    import time
+
+    monkeypatch.delenv("WING_WRITE_ALLOW_SERIAL", raising=False)
+    leaves = {"/ch/1/fdr": -6.0, "/ch/2/name": "H\u00e1t ch\u00ednh"}  # ASCII first
+    with FakeWing() as fake:
+        host, osc_port, identity_port = _addrs(fake)
+        with pytest.raises(ValueError, match="/ch/2/name") as excinfo:
+            write.push(host, leaves, osc_port=osc_port,
+                       identity_port=identity_port, confirm=True, **_FAST)
+        time.sleep(0.2)  # let a (wrongly) sent datagram reach the fake
+        assert fake.osc_packets_received == 0
+        assert fake.identity_packets_received == 0
+    assert "nothing was sent" in str(excinfo.value)
+
+
+def test_push_ascii_wire_bytes_are_unchanged():
+    # Happy path stays byte-identical: the registered tx is exactly encode(...).
+    with FakeWing() as fake:
+        fake.register(encode("/ch/1/name", "s", ("PROBE",)), None)
+        fake.register(encode("/ch/1/name"), _s("/ch/1/name", "PROBE"))
+        host, osc_port, identity_port = _addrs(fake)
+        result = write.push(host, {"/ch/1/name": "PROBE"}, osc_port=osc_port,
+                            identity_port=identity_port, confirm=True, **_FAST)
+    assert result.landed == ("/ch/1/name",)
+
+
+def test_push_with_a_non_triplet_reply_reports_it_as_mismatched_and_keeps_the_rest():
+    leaves = {"/ch/1/name": "PROBE", "/ch/2/fdr": -6.0}
+    with FakeWing() as fake:
+        fake.register(encode("/ch/1/name", "s", ("PROBE",)), None)
+        fake.register(encode("/ch/1/name"), _s("/ch/1/name", "PROBE"))
+        fake.register(encode("/ch/2/fdr", "s", ("-6.0",)), None)
+        # a bare ,i reply is not a leaf triplet -> leaf_value raises ValueError
+        fake.register(encode("/ch/2/fdr"), encode("/ch/2/fdr", "i", (3,)))
+        host, osc_port, identity_port = _addrs(fake)
+        result = write.push(host, leaves, osc_port=osc_port,
+                            identity_port=identity_port, confirm=True, **_FAST)
+
+    assert result.landed == ("/ch/1/name",)
+    assert set(result.mismatched) == {"/ch/2/fdr"}
+    assert result.mismatched["/ch/2/fdr"][0] == -6.0
+    assert "unreadable" in str(result.mismatched["/ch/2/fdr"][1])
+
+
+def test_node_write_with_a_non_triplet_readback_is_unverified_not_raised():
+    node, params = "/ch/40", {"fdr": -3.0, "mute": 1}
+    with FakeWing() as fake:
+        fake.register(encode(node, "s", ("fdr=-3.0,mute=1",)), _s("/*", "OK"))
+        fake.register(encode(f"{node}/fdr"), encode(f"{node}/fdr", "i", (3,)))
+        fake.register(encode(f"{node}/mute"), _sfi(f"{node}/mute", "1", 1))
+        host, osc_port, identity_port = _addrs(fake)
+        result = write.node_write(host, node, params, osc_port=osc_port,
+                                  identity_port=identity_port, confirm=True, **_FAST)
+
+    assert result.ok is True
+    assert result.verified == {"fdr": False, "mute": True}

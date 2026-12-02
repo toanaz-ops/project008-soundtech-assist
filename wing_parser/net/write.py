@@ -185,7 +185,11 @@ def node_write(host: str, node: str, params: Mapping[str, Any], *, osc_port: int
         if leaf_address not in batch.replies:
             verified[key] = False
             continue
-        native = leaf_value(batch.replies[leaf_address])[0]
+        try:
+            native = leaf_value(batch.replies[leaf_address])[0]
+        except ValueError:  # a reply that is not a leaf triplet: cannot verify
+            verified[key] = False
+            continue
         verified[key] = _values_match(params[key], native)
     return NodeWriteResult(node, payload, False, True, None, verified)
 
@@ -196,11 +200,23 @@ def push(host: str, leaves: Mapping[str, Any], *, osc_port: int = OSC_PORT, iden
     `absent` directly -- sec 2.7's leaves genuinely missing, not failed."""
     if not confirm:
         return PushResult((), {}, (), True)
+    # All-or-nothing: encode every packet BEFORE the first one is sent (and
+    # before any identity round trip), so an unencodable leaf (the codec is
+    # ASCII-only, e.g. a Vietnamese channel name) refuses the whole push
+    # instead of leaving the desk half written.
+    packets: list[bytes] = []
+    for address, value in leaves.items():
+        try:
+            packets.append(encode(address, "s", (_format_value(value),)))
+        except UnicodeEncodeError as exc:
+            raise ValueError(
+                f"refusing to push: leaf {address!r} cannot be encoded "
+                f"({exc.reason}); nothing was sent") from exc
     _authorize(host, identity_port, timeout)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.settimeout(timeout)
-        for address, value in leaves.items():
-            sock.sendto(encode(address, "s", (_format_value(value),)), (host, osc_port))
+        for packet in packets:
+            sock.sendto(packet, (host, osc_port))
     with WingClient(host, osc_port, timeout=timeout) as client:
         batch = client.get_many(list(leaves.keys()))
     landed: list[str] = []
@@ -208,7 +224,11 @@ def push(host: str, leaves: Mapping[str, Any], *, osc_port: int = OSC_PORT, iden
     for address, expected in leaves.items():
         if address not in batch.replies:
             continue  # -> absent, via batch.unresolved below
-        native = leaf_value(batch.replies[address])[0]
+        try:
+            native = leaf_value(batch.replies[address])[0]
+        except ValueError as exc:  # unreadable reply: report it, keep the rest
+            mismatched[address] = (expected, f"<unreadable reply: {exc}>")
+            continue
         if _values_match(expected, native):
             landed.append(address)
         else:
