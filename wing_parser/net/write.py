@@ -193,17 +193,11 @@ def node_write(host: str, node: str, params: Mapping[str, Any], *, osc_port: int
         verified[key] = _values_match(params[key], native)
     return NodeWriteResult(node, payload, False, True, None, verified)
 
-def push(host: str, leaves: Mapping[str, Any], *, osc_port: int = OSC_PORT, identity_port: int = IDENTITY_PORT,
-         timeout: float = DEFAULT_TIMEOUT, confirm: bool = False) -> PushResult:
-    """Write many leaves fire-and-forget (sec 2.6: 21344 in 1.1s), verify
-    with one pipelined read-back batch. `get_many`'s `unresolved` becomes
-    `absent` directly -- sec 2.7's leaves genuinely missing, not failed."""
-    if not confirm:
-        return PushResult((), {}, (), True)
-    # All-or-nothing: encode every packet BEFORE the first one is sent (and
-    # before any identity round trip), so an unencodable leaf (the codec is
-    # ASCII-only, e.g. a Vietnamese channel name) refuses the whole push
-    # instead of leaving the desk half written.
+def encode_push_packets(leaves: Mapping[str, Any]) -> list[bytes]:
+    """Encode every push datagram up front. All-or-nothing: an unencodable
+    leaf (the codec is ASCII-only, e.g. a Vietnamese channel name) raises
+    `ValueError` naming it, so the caller can refuse before ANY packet
+    (including the identity query) leaves, instead of half writing the desk."""
     packets: list[bytes] = []
     for address, value in leaves.items():
         try:
@@ -212,6 +206,16 @@ def push(host: str, leaves: Mapping[str, Any], *, osc_port: int = OSC_PORT, iden
             raise ValueError(
                 f"refusing to push: leaf {address!r} cannot be encoded "
                 f"({exc.reason}); nothing was sent") from exc
+    return packets
+
+def push(host: str, leaves: Mapping[str, Any], *, osc_port: int = OSC_PORT, identity_port: int = IDENTITY_PORT,
+         timeout: float = DEFAULT_TIMEOUT, confirm: bool = False) -> PushResult:
+    """Write many leaves fire-and-forget (sec 2.6: 21344 in 1.1s), verify
+    with one pipelined read-back batch. `get_many`'s `unresolved` becomes
+    `absent` directly -- sec 2.7's leaves genuinely missing, not failed."""
+    if not confirm:
+        return PushResult((), {}, (), True)
+    packets = encode_push_packets(leaves)
     _authorize(host, identity_port, timeout)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.settimeout(timeout)

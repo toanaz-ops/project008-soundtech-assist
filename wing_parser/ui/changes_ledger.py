@@ -64,8 +64,9 @@ class SentLedger(QWidget):
     run_started = Signal()
     run_finished = Signal()
     reverted = Signal(object, object)
-    #: a single-row Revert that never reached the wire (pre-flight read
-    #: unanswered, closed gate, desk changed) -- the panel shows it.
+    #: a single-row Revert that failed: Immediate refusals (pre-flight read
+    #: unanswered, closed gate, desk changed) and Delayed write failures
+    #: reach the panel; only a Delayed pre-flight failure stays in the dialog.
     revert_error = Signal(object)
 
     def __init__(self, parent=None) -> None:

@@ -64,6 +64,7 @@ class FakeWing:
 
         self._lock = threading.Lock()
         self.osc_packets_received = 0
+        self.datagrams: list[tuple[str, bytes]] = []  # (port kind, bytes), in arrival order
         self.identity_packets_received = 0
         self._stop = threading.Event()
 
@@ -164,6 +165,7 @@ class FakeWing:
                 return  # socket closed under us during shutdown
 
             with self._lock:
+                self.datagrams.append((kind, data))
                 setattr(self, counter, getattr(self, counter) + 1)
 
             if data not in table:

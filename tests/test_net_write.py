@@ -396,15 +396,36 @@ def test_push_with_a_non_ascii_leaf_refuses_before_sending_anything(monkeypatch)
     assert "nothing was sent" in str(excinfo.value)
 
 
-def test_push_ascii_wire_bytes_are_unchanged():
-    # Happy path stays byte-identical: the registered tx is exactly encode(...).
+def test_non_ascii_push_with_a_serial_pin_sends_not_even_the_identity_query(monkeypatch):
+    import time
+
+    monkeypatch.setenv("WING_WRITE_ALLOW_SERIAL", _REAL_SERIAL)
+    leaves = {"/ch/1/fdr": -6.0, "/ch/2/name": "Hát chính"}
+    with FakeWing() as fake:
+        host, osc_port, identity_port = _addrs(fake)
+        with pytest.raises(ValueError, match="/ch/2/name"):
+            write.push(host, leaves, osc_port=osc_port,
+                       identity_port=identity_port, confirm=True, **_FAST)
+        time.sleep(0.2)
+        assert fake.datagrams == []
+
+
+def test_push_ascii_wire_bytes_are_unchanged(monkeypatch):
+    # Happy path stays byte-identical: the exact ordered write datagrams.
+    monkeypatch.delenv("WING_WRITE_ALLOW_SERIAL", raising=False)
+    leaves = {"/ch/1/name": "PROBE", "/ch/2/fdr": -6.0}
     with FakeWing() as fake:
         fake.register(encode("/ch/1/name", "s", ("PROBE",)), None)
         fake.register(encode("/ch/1/name"), _s("/ch/1/name", "PROBE"))
+        fake.register(encode("/ch/2/fdr", "s", ("-6.0",)), None)
+        fake.register(encode("/ch/2/fdr"), _sff("/ch/2/fdr", "-6.0", -6.0))
         host, osc_port, identity_port = _addrs(fake)
-        result = write.push(host, {"/ch/1/name": "PROBE"}, osc_port=osc_port,
+        result = write.push(host, leaves, osc_port=osc_port,
                             identity_port=identity_port, confirm=True, **_FAST)
-    assert result.landed == ("/ch/1/name",)
+        sent = [d for kind, d in fake.datagrams if kind == "osc"][:2]
+    assert sent == [encode("/ch/1/name", "s", ("PROBE",)),
+                    encode("/ch/2/fdr", "s", ("-6.0",))]
+    assert result.landed == ("/ch/1/name", "/ch/2/fdr")
 
 
 def test_push_with_a_non_triplet_reply_reports_it_as_mismatched_and_keeps_the_rest():

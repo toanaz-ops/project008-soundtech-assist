@@ -68,7 +68,7 @@ def _load(path: str | None, show: str | None = None, live: str | None = None) ->
             print(
                 f"warning: incomplete read from {live}: "
                 f"{len(snapshot.unresolved_nodes)} node(s) and "
-                f"{len(snapshot.unresolved_leaves)} leaf/leaves did not answer"
+                f"{len(snapshot.unresolved_leaves)} leaf/leaves did not answer or could not be read"
                 + (
                     f"; nodes: {', '.join(snapshot.unresolved_nodes)}"
                     if snapshot.unresolved_nodes
