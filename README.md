@@ -967,6 +967,24 @@ python -m pytest
 every task gets its own branch and worktree. The rules and the exact
 commands are in [docs/git-workflow.md](docs/git-workflow.md).
 
+### Secret gate
+
+This repository is public: every pushed commit is published at once. A
+pre-commit hook blocks a commit that adds a secret-shaped line or a new binary
+file under `tests/data/` or `user-files/`. Enable it once per clone or worktree:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The hook runs `scripts/secret_gate.py` and fails closed (any error blocks the
+commit). Mark a deliberate fake in a test fixture with `secret-gate: allow` on
+that line (only the generic rule; real vendor key shapes are always blocked).
+New or changed binaries under `tests/data/` and `user-files/` are blocked unless
+listed in `scripts/secret_gate_binaries.txt`. CI runs the same gate on every PR.
+`python scripts/secret_gate.py --range origin/main...HEAD` scans a
+branch the same way.
+
 ## Spec
 
 The full design — architecture, the `.snap` format, the classifier,

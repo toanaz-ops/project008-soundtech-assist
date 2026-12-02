@@ -1,0 +1,46 @@
+name: Install and run the suite
+description: Shared steps of the `test` and `qt-latest` jobs in ci.yml.
+inputs:
+  qt-pin:
+    description: "true = install with ci/constraints-qt.txt (the Qt version the release exe ships)"
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      with:
+        python-version: "3.12"
+        cache: pip
+        # There is no requirements.txt; pip's default cache glob would
+        # match nothing and fail the step.
+        cache-dependency-path: pyproject.toml
+
+    - name: Install the package and its test extras
+      # The `mcp` extra is deliberately absent: tests/test_mcp.py asserts the
+      # error message `wing-mcp` prints when that extra is missing, and skips
+      # that test when `mcp` is installed. Adding it runs no extra test.
+      shell: bash
+      env:
+        QT_PIN: ${{ inputs.qt-pin }}
+      run: |
+        python -m pip install --upgrade pip
+        # Qt is pinned to the version the release exe ships
+        # (ci/constraints-qt.txt); pyproject's range is unchanged.
+        if [ "$QT_PIN" = "true" ]; then C="-c ci/constraints-qt.txt"; else C=""; fi
+        pip install $C -e ".[dev,ui,ingest,llm,llm-openai,library-web]"
+
+    - name: Run the test suite
+      shell: bash
+      # The suite builds one QApplication for the whole run (tests/conftest.py)
+      # before any test can set this, so it is set before pytest starts.
+      #
+      # The plain `offscreen` platform gives an 800x800 virtual screen, which
+      # silently clamps windows wider than that -- tests/test_ui_state_store.py
+      # resizes to 1010 wide and would read back 798. The config file widens
+      # the virtual screen. Its path must stay RELATIVE: Qt splits the platform
+      # string on ':', so an absolute Windows path (C:\...) aborts the process
+      # with no message at all.
+      env:
+        QT_QPA_PLATFORM: offscreen:configfile=.github/ci-offscreen-screen.json
+      # -q already comes from [tool.pytest.ini_options] in pyproject.toml.
+      run: python -m pytest

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Pre-commit secret gate (see README, "Secret gate"). Fails closed.
+root=$(git rev-parse --show-toplevel) || exit 1
+for py in python3 python; do
+  if command -v "$py" >/dev/null 2>&1; then
+    exec "$py" "$root/scripts/secret_gate.py"
+  fi
+done
+echo "secret-gate: no python on PATH, commit blocked" >&2
+exit 1
