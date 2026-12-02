@@ -56,3 +56,6 @@ dist-shots/
 # the exe -- so they have to survive on the branch. The pattern above
 # is unanchored and would otherwise swallow this directory too.
 !docs/screenshots/
+
+# Claude Code local settings and worktrees (may hold tokens)
+.claude/
