@@ -12,6 +12,7 @@ import difflib
 import getpass
 import json
 import os
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -260,6 +261,10 @@ class LibraryStore:
         current_rev = int(current.entry.get("revision", 0) or 0) if current else 0
         if expected_revision is not None and current_rev != expected_revision:
             raise RevisionConflict(entry_id, expected_revision, current_rev)
+
+        if current is not None and current.has_errors and path is not None                 and current.path == path and path.is_file():
+            # Retiring a broken file replaces it with a stub; keep the original text.
+            shutil.copyfile(path, path.with_name(path.name + ".bak"))
 
         data = _plain(dict(entry))
         data["revision"] = current_rev + 1
