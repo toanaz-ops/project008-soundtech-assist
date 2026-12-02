@@ -150,8 +150,8 @@ def test_fails_closed_when_git_errors(tmp_path):
     f'"Authorization": "Bearer {RANDOM36}"',
     f'curl -H "Authorization: Bearer {RANDOM36}" https://host.invalid/x',
     f'headers = {{"x": "Basic {RANDOM36}"}}',
-    f"DATABASE_URL=postgresql://postgres:{RANDOM36[:16]}@db.invalid:5432/postgres",
-    f"AUTH_URL=https://admin:{RANDOM36[:12]}@host.invalid/x",
+    "DATABASE_URL=postgresql://postgres:" + RANDOM36[:16] + "@db.invalid:5432/postgres",
+    "AUTH_URL=https://admin:" + RANDOM36[:12] + "@host.invalid/x",
 ])
 def test_bearer_and_url_credentials_block(repo, line):
     stage(repo, "a.txt", line + "\n")
