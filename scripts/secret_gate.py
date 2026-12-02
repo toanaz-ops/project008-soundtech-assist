@@ -36,7 +36,7 @@ VENDOR_PATTERNS = [
     ("slack-token", r"\bxox[abprs]-[A-Za-z0-9\-]{10,}"),
     ("google-api-key", r"\bAIza[0-9A-Za-z_\-]{35}\b"),
     ("private-key-block", r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----"),
-    ("jwt", r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}"),
+    ("jwt", r"\beyJ[A-Za-z0-9_\-]{10,200}+\.eyJ[A-Za-z0-9_\-]{10,8192}+\.[A-Za-z0-9_\-]{10,1024}+"),  # possessive + bounded: linear
 ]
 VENDOR_TEXT = [(n, re.compile(p)) for n, p in VENDOR_PATTERNS]
 VENDOR_BYTES = [(n, re.compile(p.encode())) for n, p in VENDOR_PATTERNS]
@@ -46,6 +46,10 @@ NAME_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123
 VALUE_STOP = frozenset(" \t\r\n\"'`,;")
 PLACEHOLDER_MARKS = ("xxx", "changeme", "example")
 MAX_KEYWORDS_PER_LINE = 50
+MAX_SCAN_BYTES = 8 * 1024 * 1024  # per blob; the rest of a bigger file is not scanned
+BEARER = re.compile(r"\b(?:Bearer|Basic)[ \t]+([^\s\"'`,;]{20,})")
+URL_CREDENTIALS = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]{1,20}://[^\s/:@\"']{1,64}:([^\s/@\"']{8,512})@")
+WEAK_PASSWORDS = ("password", "passwd", "changeme", "example", "xxx")
 MAX_NAME, MAX_VALUE = 128, 512  # bound every scan step, long lines included
 CODE_CHARS = frozenset("()[]{}")  # `_token(authorization)` is code, not a credential
 
@@ -67,7 +71,7 @@ def _identifier_like(value: str) -> bool:
 
 def _placeholder(value: str) -> bool:
     low = value.lower()
-    return (not value or value[0] in "<%" or value.startswith(("${", "$(", "{{"))
+    return (not value or value[0] in "<%$" or value.startswith(("${", "$(", "{{"))
             or any(mark in low for mark in PLACEHOLDER_MARKS))
 
 
@@ -78,6 +82,13 @@ def generic_hits(line: str) -> list[str]:
     to the key's end, then reads one value. Handles `"KEY": "v"`, `KEY=v`,
     `key: v`.
     """
+    for match in BEARER.finditer(line):
+        if not _placeholder(match.group(1)) and not _identifier_like(match.group(1)):
+            return ["assigned-secret (Bearer/Basic credential)"]
+    for match in URL_CREDENTIALS.finditer(line):  # runs before, and regardless of, the `://` skip below
+        password = match.group(1)
+        if not _placeholder(password) and password.lower() not in WEAK_PASSWORDS:
+            return ["url-with-credentials"]
     for count, match in enumerate(KEYWORD.finditer(line)):
         if count >= MAX_KEYWORDS_PER_LINE:
             break
@@ -119,7 +130,13 @@ def scan_line(line: str) -> list[str]:
 
 
 def scan_text(path: str, lines) -> list[str]:
-    return [f"{path}: looks like a secret ({name})" for line in lines for name in scan_line(line)]
+    found, budget = [], MAX_SCAN_BYTES
+    for line in lines:
+        budget -= len(line) + 1
+        if budget < 0:
+            break
+        found += [f"{path}: looks like a secret ({name})" for name in scan_line(line)]
+    return found
 
 
 def added_lines(diff: str) -> list[str]:
@@ -162,17 +179,16 @@ def load_allowlist() -> set[str]:
 def scan_blob(path: str, blob: bytes, diff_args: list[str], allowlist: set[str]) -> list[str]:
     guarded = path.lower().startswith(GUARDED_DIRS)
     if b"\0" not in blob[:8000]:  # text: scan ADDED lines only
-        diff = _git("diff", *diff_args, "--no-color", "--no-renames", "-U0", "--", path)
+        diff = _git("diff", *diff_args, "--no-color", "--no-renames", "--text", "-U0", "--", path)
         return scan_text(path, added_lines(diff.decode("utf-8", "replace")))
     decoded = utf16_text(blob)
     if decoded is not None:  # UTF-16 text that git calls binary: scan all of it
         return scan_text(path, decoded.splitlines())
-    if guarded:
-        if path in allowlist:
-            return []
+    if guarded and path not in allowlist:
         return [f"{path}: binary file in a guarded directory is not in secret_gate_binaries.txt"]
+    # the allowlist only lifts the block above; allowlisted binaries still get the key-shape scan
     return [f"{path}: looks like a secret ({n}, in binary data)"
-            for n, p in VENDOR_BYTES if p.search(blob)]
+            for n, p in VENDOR_BYTES if p.search(blob[:MAX_SCAN_BYTES])]
 
 
 def check(diff_args: list[str]) -> list[str]:
@@ -188,7 +204,13 @@ def check(diff_args: list[str]) -> list[str]:
 
 def main(argv: list[str]) -> int:
     try:
-        diff_args = [argv[2]] if len(argv) == 3 and argv[1] == "--range" else ["--cached"]
+        if len(argv) == 1:
+            diff_args = ["--cached"]
+        elif len(argv) == 3 and argv[1] == "--range" and argv[2].strip() and not argv[2].startswith("-"):
+            diff_args = [argv[2]]
+        else:
+            print("usage: secret_gate.py [--range A...B]", file=sys.stderr)
+            return 2
         findings = check(diff_args)
     except Exception as exc:  # noqa: BLE001 - fail closed on ANY error
         print(f"secret-gate: ERROR, commit blocked ({type(exc).__name__}: {exc})", file=sys.stderr)

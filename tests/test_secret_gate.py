@@ -144,3 +144,61 @@ def test_pathological_100kb_line_is_fast(repo, unit):
 def test_fails_closed_when_git_errors(tmp_path):
     done = run_gate(tmp_path)  # not a git repo
     assert done.returncode == 2 and "commit blocked" in done.stderr
+
+
+@pytest.mark.parametrize("line", [
+    f'"Authorization": "Bearer {RANDOM36}"',
+    f'curl -H "Authorization: Bearer {RANDOM36}" https://host.invalid/x',
+    f'headers = {{"x": "Basic {RANDOM36}"}}',
+    f"DATABASE_URL=postgresql://postgres:{RANDOM36[:16]}@db.invalid:5432/postgres",
+    f"AUTH_URL=https://admin:{RANDOM36[:12]}@host.invalid/x",
+])
+def test_bearer_and_url_credentials_block(repo, line):
+    stage(repo, "a.txt", line + "\n")
+    assert blocked(repo)[0]
+
+
+@pytest.mark.parametrize("line", [
+    'curl -H "Authorization: Bearer <your-token-here>"',
+    'curl -H "Authorization: Bearer $PRJ012_TOKEN_VALUE_HERE"',
+    "DATABASE_URL=postgresql://user:<password>@db.invalid/postgres",
+    "DATABASE_URL=postgresql://user:${DB_PASSWORD}@db.invalid/postgres",
+    "DATABASE_URL=postgresql://user:password@localhost/db",
+    "see https://example.com/some/very/long/path/that-is-fine for details",
+])
+def test_placeholder_bearer_and_urls_pass(repo, line):
+    stage(repo, "a.txt", line + "\n")
+    assert run_gate(repo).returncode == 0
+
+
+def test_allowlisted_binary_still_gets_key_shape_scan(repo):
+    listed = [ln for ln in GATE.with_name("secret_gate_binaries.txt").read_text(encoding="utf-8").splitlines()
+              if ln and not ln.startswith("#")][0]
+    stage(repo, listed, b"\x00\x02\x03" * 20 + b"ghp_" + b"a" * 36)
+    is_blocked, err = blocked(repo)
+    assert is_blocked and listed in err
+
+
+def test_gitattributes_minus_diff_cannot_hide_hunks(repo):
+    stage(repo, ".gitattributes", "*.txt -diff\n")
+    stage(repo, "a.txt", "t = 'ghp_" + "a" * 36 + "'\n")
+    assert blocked(repo)[0]
+
+
+def test_one_megabyte_jwt_shaped_line_is_fast(repo):
+    stage(repo, "a.txt", "eyJ-" * 262_144 + "\n")
+    start = time.monotonic()
+    run_gate(repo)
+    assert time.monotonic() - start < 3.0
+
+
+@pytest.mark.parametrize("args", [["--range"], ["--range", ""], ["--range", "a", "b"], ["--bogus"], ["x"]])
+def test_bad_arguments_exit_2_not_cached_fallback(repo, args):
+    stage(repo, "a.py", "x = 1\n")
+    done = run_gate(repo, *args)
+    assert done.returncode == 2 and "usage" in done.stderr
+
+
+def test_jwt_shape_still_blocked(repo):
+    stage(repo, "a.txt", "x = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmYWtlLXVzZXIifQ.c2lnbmF0dXJlLWZha2U\n")
+    assert blocked(repo)[0]
