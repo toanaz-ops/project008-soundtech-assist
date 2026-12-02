@@ -7,7 +7,7 @@ import yaml
 
 pytest.importorskip("PySide6.QtWidgets")
 
-BIDV = "tests/data/BIDV TPHCM - KỊCH BẢN SK YEP 2025..xlsx"
+SHEET_B = "tests/data/synthetic-rundown-b.xlsx"
 
 
 def hold_gate(gate):
@@ -25,12 +25,12 @@ def page(qt_app, monkeypatch):
 
 
 @pytest.fixture
-def bidv_terms(page, monkeypatch, settle):
-    """The real BIDV sheet walked from pick to a built terms step."""
+def sheet_b_terms(page, monkeypatch, settle):
+    """The synthetic B sheet walked from pick to a built terms step."""
     from wing_parser.ui import import_page
 
     monkeypatch.setattr(import_page.ic, "unresolved", lambda result: ())
-    page.pick_file(BIDV)
+    page.pick_file(SHEET_B)
     assert settle(lambda: page.step_area.currentIndex() == 1)
     for field, letter in (("id", "A"), ("time", "B"), ("title", "E")):
         page.letter_edit(field).setText(letter)
@@ -46,13 +46,13 @@ def test_set_session_is_accepted_but_unused(page):
 
 
 def test_pick_step_advances_to_mapping(page, settle):
-    page.pick_file(BIDV)                     # public seam, no dialog
+    page.pick_file(SHEET_B)                     # public seam, no dialog
     assert settle(lambda: page.step_area.currentIndex() == 1)
     assert page.step_area.currentIndex() == 1
 
 
 def test_pick_samples_the_workbook_into_the_preview_pane(page):
-    page.pick_file(BIDV)
+    page.pick_file(SHEET_B)
     assert page.sample_pane.toPlainText() != ""
 
 
@@ -92,7 +92,7 @@ def test_save_dialog_offers_a_yaml_filter_not_xlsx(page, monkeypatch):
 
 
 def test_without_proposal_the_grid_starts_empty(page, settle):
-    page.pick_file(BIDV)
+    page.pick_file(SHEET_B)
     assert settle(lambda: page.step_area.currentIndex() == 1)
     assert page.letter_edit("title").text() == ""
     assert page.manual_hint.isVisibleTo(page)
@@ -113,7 +113,7 @@ def test_proposal_prefills_grid_and_shows_unverified_problems(page,
     )
     monkeypatch.setattr(import_page.ic, "proposal_for",
                         lambda xlsx, factory: proposal)
-    page.pick_file(BIDV)
+    page.pick_file(SHEET_B)
     assert settle(lambda: page.sheet_edit.text() == "KB 8.1")
     assert page.header_row_spin.value() == 5
     assert page.letter_edit("title").text() == "E"
@@ -134,14 +134,14 @@ def test_clean_proposal_shows_the_verified_badge(page, monkeypatch, settle):
     )
     monkeypatch.setattr(import_page.ic, "proposal_for",
                         lambda xlsx, factory: proposal)
-    page.pick_file(BIDV)
+    page.pick_file(SHEET_B)
     assert settle(lambda: page.badge.text() != "")
     assert page.badge.text() == text("import.verified")
     assert page.problems_label.text() == ""
 
 
 def test_bad_mapping_lands_in_status_label_never_crash(page, settle):
-    page.pick_file(BIDV)
+    page.pick_file(SHEET_B)
     assert settle(lambda: page.step_area.currentIndex() == 1)
     page.sheet_edit.setText("sheet that does not exist")
     page.letter_edit("title").setText("A")
@@ -150,14 +150,14 @@ def test_bad_mapping_lands_in_status_label_never_crash(page, settle):
     assert page.step_area.currentIndex() == 1
 
 
-def test_valid_mapping_advances_to_the_terms_step(bidv_terms, monkeypatch):
+def test_valid_mapping_advances_to_the_terms_step(sheet_b_terms, monkeypatch):
     from wing_parser.ui import import_page
 
     monkeypatch.setattr(import_page.ic, "unresolved",
                         lambda result: ("ca trống",))
-    bidv_terms.show_terms_step(bidv_terms.result)
-    assert bidv_terms.step_area.currentIndex() == 2
-    assert bidv_terms.term_row_state("ca trống") == "pending"
+    sheet_b_terms.show_terms_step(sheet_b_terms.result)
+    assert sheet_b_terms.step_area.currentIndex() == 2
+    assert sheet_b_terms.term_row_state("ca trống") == "pending"
 
 
 def test_skip_marks_the_row_without_writing(page, tmp_path, monkeypatch):
@@ -481,7 +481,7 @@ def test_the_set_picker_refreshes_after_the_vocabulary_window_closes(
 
 def _seed_synthetic_result(page, tmp_path, fragment: str):
     """A tiny, fully-controlled read/mapping pair -- bypassing
-    finish_mapping and the real BIDV sheet entirely -- so the R1 tests
+    finish_mapping and the synthetic B sheet entirely -- so the R1 tests
     below are not at the mercy of that sheet's own (unrelated) default
     vocabulary hits. `fragment` must not overlap any shipped cuesheet
     default term as a whole word, or it would already "resolve" on its
@@ -908,15 +908,15 @@ def test_save_equals_preview_even_after_teaching_a_term_through_the_vocabulary_w
     assert out.read_text(encoding="utf-8") == rendered
 
 
-def test_preview_renders_and_save_writes_utf8(bidv_terms, tmp_path):
-    bidv_terms.preview_button.click()
-    assert bidv_terms.step_area.currentIndex() == 3        # the new Scene step
-    bidv_terms.scene_step.skip_button.click()
-    assert bidv_terms.step_area.currentIndex() == 4         # Save, unchanged content
-    rendered = bidv_terms.preview_pane.toPlainText()
+def test_preview_renders_and_save_writes_utf8(sheet_b_terms, tmp_path):
+    sheet_b_terms.preview_button.click()
+    assert sheet_b_terms.step_area.currentIndex() == 3        # the new Scene step
+    sheet_b_terms.scene_step.skip_button.click()
+    assert sheet_b_terms.step_area.currentIndex() == 4         # Save, unchanged content
+    rendered = sheet_b_terms.preview_pane.toPlainText()
     assert rendered != ""
     out = tmp_path / "out.yaml"
-    assert bidv_terms.save_as(str(out))      # public seam, no dialog
+    assert sheet_b_terms.save_as(str(out))      # public seam, no dialog
     assert out.read_text(encoding="utf-8") == rendered
 
 
@@ -931,7 +931,7 @@ def test_the_wizard_has_a_step_rail_starting_at_pick(page):
 
 
 def test_the_rail_follows_the_wizard(page, settle):
-    page.pick_file(BIDV)
+    page.pick_file(SHEET_B)
     assert settle(lambda: page.step_rail.step == 1)
 
 
@@ -1079,7 +1079,7 @@ def test_the_window_still_pumps_events_while_a_model_call_runs(
     gate = threading.Event()
     monkeypatch.setattr(import_page.ic, "proposal_for",
                         lambda xlsx, factory: hold_gate(gate))
-    page.pick_file(BIDV)
+    page.pick_file(SHEET_B)
     ticks = []
     timer = QTimer()
     timer.setInterval(10)
@@ -1103,7 +1103,7 @@ def test_cancel_discards_a_stuck_proposal_and_the_page_retries(
     gate = threading.Event()
     monkeypatch.setattr(import_page.ic, "proposal_for",
                         lambda xlsx, factory: hold_gate(gate))
-    page.pick_file(BIDV)
+    page.pick_file(SHEET_B)
     try:
         page.cancel_button.click()
     finally:
@@ -1116,7 +1116,7 @@ def test_cancel_discards_a_stuck_proposal_and_the_page_retries(
     # Retry immediately with a fast provider -- the page is usable.
     monkeypatch.setattr(import_page.ic, "proposal_for",
                         lambda xlsx, factory: None)
-    page.pick_file(BIDV)
+    page.pick_file(SHEET_B)
     assert settle(lambda: page.step_area.currentIndex() == 1)
 
 
@@ -1129,7 +1129,7 @@ def test_a_slow_proposal_times_out_with_a_message_naming_seconds(
                         lambda xlsx, factory: hold_gate(gate))
     monkeypatch.setitem(workers.TIMEOUTS, "proposal", 0)
     try:
-        page.pick_file(BIDV)
+        page.pick_file(SHEET_B)
         assert settle(lambda: "0 s" in page.status.text())
     finally:
         gate.set()
@@ -1144,8 +1144,8 @@ def test_starting_a_second_call_while_one_runs_is_queue_rejected(
     monkeypatch.setattr(import_page.ic, "proposal_for",
                         lambda xlsx, factory: hold_gate(gate))
     try:
-        page.pick_file(BIDV)
-        page.pick_file(BIDV)                 # a second concurrent call
+        page.pick_file(SHEET_B)
+        page.pick_file(SHEET_B)                 # a second concurrent call
         assert "already running" in page.status.text()
         assert page.step_area.currentIndex() == 0
     finally:
@@ -1209,10 +1209,10 @@ def test_try_ai_on_the_mapping_step_is_reachable_and_uses_the_pages_xlsx(page, m
     # auto-assist never makes a real call) -- this test is the one place
     # that explicitly asks for a real Try AI click, so it opts back in.
     monkeypatch.delenv("WING_DISABLE_LLM", raising=False)
-    page.pick_file(BIDV)
+    page.pick_file(SHEET_B)
     # pick_file's own proposal runs on a worker thread even with the
     # model disabled (WING_DISABLE_LLM=1, set by the `page` fixture) --
-    # page._xlsx is only set once that call settles, same as bidv_terms.
+    # page._xlsx is only set once that call settles, same as sheet_b_terms.
     assert settle(lambda: page.step_area.currentIndex() == 1)
     seen = {}
 

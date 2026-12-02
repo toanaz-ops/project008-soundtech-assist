@@ -16,22 +16,22 @@ from wing_parser.showcontext.ingest.mapping import FIELDS
 from wing_parser.showcontext.ingest.suggest import check_proposal
 from wing_parser.showcontext.models import Segment
 
-VIVO = Path("tests/data/05102022_vivo_ Event Rundown.xlsx")
-BIDV = Path("tests/data/BIDV TPHCM - KỊCH BẢN SK YEP 2025..xlsx")
+SHEET_A = Path("tests/data/synthetic-rundown-a.xlsx")
+SHEET_B = Path("tests/data/synthetic-rundown-b.xlsx")
 
 
-def test_spec_criterion_1_bidv_header_row_five_accepted():
+def test_spec_criterion_1_sheet_b_header_row_five_accepted():
     proposal = {"sheet": "KB 8.1", "header_row": 5,
                 "columns": {"id": "A", "time": "B", "title": "E"},
                 "headers": {"performers": "Thực hiện"}}
-    assert check_proposal(proposal, BIDV) == ()
+    assert check_proposal(proposal, SHEET_B) == ()
 
 
-def test_spec_criterion_2_vivo_survives_blank_column_a():
+def test_spec_criterion_2_sheet_a_survives_blank_column_a():
     proposal = {"sheet": "Rundown", "header_row": 4,
                 "columns": {"id": "B", "time": "C", "title": "F"},
                 "headers": {"performers": "On stage"}}
-    assert check_proposal(proposal, VIVO) == ()
+    assert check_proposal(proposal, SHEET_A) == ()
 
 
 def test_segment_carries_structured_fields():
@@ -78,11 +78,11 @@ def _built(path, sheet_name, header_row, columns, performers_header, tmp_path):
     return result, fragment_total
 
 
-def test_vivo_resolves_every_performer_fragment_with_the_shipped_defaults(tmp_path):
-    """Spec §9: with the shipped defaults, every VIVO fragment resolves.
+def test_sheet_a_resolves_every_performer_fragment_with_the_shipped_defaults(tmp_path):
+    """Spec §9: with the shipped defaults, every SHEET_A fragment resolves.
     Measured 2026-09-26 against keywords.fold/match + Task 2's defaults:
     9 fragments total, 9 resolved, 0 ignored, 0 left unread -- 9 of 9."""
-    result, total = _built(VIVO, "Rundown", 4,
+    result, total = _built(SHEET_A, "Rundown", 4,
                     {"id": "B", "time": "C", "title": "F"}, "On stage", tmp_path)
     assert total == 9
     resolved = total - result.unreadable_performers - result.ignored_performers
@@ -91,15 +91,15 @@ def test_vivo_resolves_every_performer_fragment_with_the_shipped_defaults(tmp_pa
     assert result.ignored_performers == 0
 
 
-def test_bidv_resolves_or_ignores_all_but_four_deliberately_unread_fragments(tmp_path):
+def test_sheet_b_resolves_or_ignores_all_but_four_deliberately_unread_fragments(tmp_path):
     """Measured 2026-09-26: 31 fragments total, 19 resolved, 8 ignored, 4
     left unread. The four are 'Đội' and 'nhóm' (bare group nouns), 'mời
-    lên SK' (a stage-direction verb phrase) and the BIDV Youth Union's
+    lên SK' (a stage-direction verb phrase) and the fake club's
     full organisation name -- none of them name an instrument or a mic
     role, so there is genuinely nothing to classify. If this count
     changes, a real default changed underneath it; re-measure, do not
     adjust the number to make the test pass."""
-    result, total = _built(BIDV, "KB 8.1", 5,
+    result, total = _built(SHEET_B, "KB 8.1", 5,
                     {"id": "A", "time": "B", "title": "E"}, "Thực hiện", tmp_path)
     assert total == 31
     resolved = total - result.unreadable_performers - result.ignored_performers
@@ -108,5 +108,5 @@ def test_bidv_resolves_or_ignores_all_but_four_deliberately_unread_fragments(tmp
     assert result.unreadable_performers == 4
     assert sorted(unresolved_terms(result)) == sorted([
         "Đội", "nhóm", "mời lên SK",
-        "Đoàn thanh niên BIDV TP. Hồ Chí Minh",
+        "Câu lạc bộ Mẫu Xanh",
     ])
